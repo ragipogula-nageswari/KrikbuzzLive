@@ -178,6 +178,9 @@ public class BallSimulatorTask implements Runnable {
             commentary
         );
 
+        // Broadcast ball event with increasing sequence ID
+        LiveSocket.sendBallUpdate(matchId, ballId);
+
         // Generate AI commentary for important events
         if (wicket || runs == 4 || runs == 6 || overCompleted) {
 
