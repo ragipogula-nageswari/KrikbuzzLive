@@ -11,15 +11,12 @@ public class Ball {
     private boolean wicket;
     private String commentary;
 
-    // Existing constructor - preserves old code compatibility
     public Ball(int innings, int overNumber, int ballNumber,
                 int runs, boolean wicket, String commentary) {
-
         this(0, innings, overNumber, ballNumber,
              runs, wicket, commentary);
     }
 
-    // New constructor with sequence ID
     public Ball(int seq, int innings, int overNumber, int ballNumber,
                 int runs, boolean wicket, String commentary) {
 
