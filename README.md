@@ -4,7 +4,7 @@
 
 Krikbuzz Live is a cricket web application that I developed to make following a live cricket match more interesting. It displays live scores, ball-by-ball updates and match commentary. Users can also predict the winning team, check the leaderboard and chat with other cricket fans.
 
-I have also added some AI features to provide match commentary and answer questions related to the ongoing match.
+I have also added AI features to provide match-related commentary and answer questions about the ongoing match.
 
 ## Live Demo
 
@@ -15,21 +15,21 @@ I have also added some AI features to provide match commentary and answer questi
 ## Features
 
 - **Live Scoreboard:** Shows the current match score, wickets and innings details.
-- **Ball-by-Ball Updates:** Displays the runs, wickets and commentary for each ball.
-- **Automatic Match Simulation:** Generates cricket balls automatically so the demo match keeps running.
+- **Ball-by-Ball Updates:** Displays runs, wickets and commentary for each ball.
+- **Automatic Match Simulation:** Generates cricket ball events automatically.
 - **Match Predictions:** Registered users can predict which team will win.
-- **Leaderboard:** Displays users based on the points they earn from correct predictions.
-- **Fan Chat:** Users can send messages and interact with other cricket fans.
-- **AI Commentary:** Uses Google Gemini to generate commentary for important match events.
-- **Ask the Match:** Users can ask questions about the current match.
-- **Chat Moderation:** Checks chat messages and helps prevent inappropriate content.
+- **Leaderboard:** Displays users based on prediction points.
+- **Fan Chat:** Allows users to send messages and interact with other cricket fans.
+- **AI Commentary:** Uses Google Gemini for match-related commentary.
+- **Ask the Match:** Allows users to ask questions about the current match.
+- **Chat Moderation:** Includes AI-assisted chat moderation.
 - **User Login and Registration:** Allows users to create an account, log in and log out securely.
 - **Live Updates:** Uses WebSockets to send match updates to connected users without refreshing the page.
 
 ## Technologies Used
 
 **Backend**
-- Java
+- Java 17
 - Java Servlets
 - JDBC
 - MySQL
@@ -45,18 +45,18 @@ I have also added some AI features to provide match commentary and answer questi
 - Maven
 - Gson
 - BCrypt
-- Google Gemini AI
+- Google Gemini API
 - Eclipse IDE
 - Git and GitHub
 - Railway
 
 ## How the Project Works
 
-The frontend displays the match details and communicates with the Java Servlets. The servlets handle user requests and connect to the MySQL database using JDBC.
+The frontend displays match details and communicates with Java Servlets. The servlets handle user requests and connect to the MySQL database using JDBC.
 
-A Java-based simulator generates ball-by-ball updates and saves the details in the database. WebSockets are used to send these updates to users in real time.
+A Java-based simulator generates ball-by-ball updates and saves the details in the database. WebSockets send match updates to connected users.
 
-The prediction and leaderboard sections use the saved user data to calculate and display points. Gemini AI is used for match commentary, answering questions and assisting with chat moderation.
+The prediction and leaderboard sections use saved user data to calculate and display points. Gemini AI is integrated for match-related commentary, answering questions and assisting with chat moderation.
 
 ## How to Run the Project
 
@@ -76,26 +76,28 @@ git clone https://github.com/ragipogula-nageswari/KrikbuzzLive.git
 
 ### 2. Create the database
 
-Open MySQL and create the database:
+Open MySQL and execute:
 
 ```sql
 CREATE DATABASE krikbuzz_live;
 ```
 
-Create the required database tables before running the application.
+Create the required database tables before running the application. Refer to the project database design in `ARCHITECTURE.md`.
 
-### 3. Set the environment variables
+### 3. Configure environment variables
 
-Configure the following environment variables on your computer:
+The repository contains an `.env.example` file.
 
-```text
+Configure these environment variables in your local runtime:
+
+```env
 DB_URL=jdbc:mysql://localhost:3306/krikbuzz_live
 DB_USERNAME=your_mysql_username
 DB_PASSWORD=your_mysql_password
 GEMINI_API_KEY=your_gemini_api_key
 ```
 
-Use your own database credentials and Gemini API key. Do not upload actual passwords or API keys to GitHub.
+Replace the example values with your own credentials. Never upload real passwords or API keys to GitHub.
 
 ### 4. Run the project
 
@@ -103,7 +105,7 @@ Use your own database credentials and Gemini API key. Do not upload actual passw
 - Configure Apache Tomcat 9.
 - Set the required environment variables.
 - Build the project using Maven.
-- Run the application on the Tomcat server.
+- Run the application on Tomcat.
 
 ### 5. Open the application
 
@@ -117,28 +119,23 @@ http://localhost:8081/KrikbuzzLive/
 ws://localhost:8081/KrikbuzzLive/live
 ```
 
-## AI Integration
+## Test Login Instructions
 
-I used Google Gemini AI to add the following features:
+The application supports user registration and login.
 
-- Generating commentary for match events.
-- Answering questions about the current match.
-- Assisting with chat moderation.
+1. Open the live application.
+2. Select Register and create a new account using your own details.
+3. Log in using the registered email and password.
+4. Open the prediction and chat sections after logging in.
+5. Log out to test the protected-page access.
 
-These features require a valid Gemini API key and available API quota.
+A separate public demo username and password are not provided. Do not share your personal account password.
 
-## Deployment
+## Feature Status
 
-The application is deployed using Railway and can be accessed online.
+The following features have been tested during deployment:
 
-**Live URL:** https://krikbuzzlive-production-530be664.up.railway.app/
-
-## Future Improvements
-
-There are still some things I would like to improve in this project:
-
-- Make AI responses more reliable.
-- Add more cricket formats and match details.
-- Improve the application for multiple users.
-- Include more player statistics.
-- Improve real-time chat
+| Feature | Testing Status |
+|---|---|
+| Live application access | Tested |
+| Live scoreboard
