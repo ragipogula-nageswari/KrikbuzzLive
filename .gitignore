@@ -1,0 +1,18 @@
+# Java / Eclipse
+.classpath
+.project
+.settings/
+target/
+bin/
+
+# Logs
+*.log
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Operating system
+.DS_Store
+Thumbs.db

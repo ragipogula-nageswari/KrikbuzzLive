@@ -1,0 +1,164 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Krikbuzz - Login</title>
+
+    <style>
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #e8f5e9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .container {
+            background: white;
+            padding: 30px;
+            width: 320px;
+            border-radius: 12px;
+            box-shadow: 0 3px 12px #aaa;
+        }
+
+        h2 {
+            text-align: center;
+            color: #087f23;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            box-sizing: border-box;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background: #087f23;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #05651b;
+        }
+
+        #result {
+            text-align: center;
+            margin-top: 12px;
+        }
+
+        a {
+            color: #087f23;
+        }
+
+        .navigation {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .navigation a {
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+    <div class="container">
+
+        <div class="navigation">
+            <a href="index.html">← Back to Home</a>
+        </div>
+
+        <h2>🏏 Welcome Back!</h2>
+
+        <form id="loginForm">
+
+            <input type="email" id="email"
+                placeholder="Enter your email" required>
+
+            <input type="password" id="password"
+                placeholder="Enter your password" required>
+
+            <button type="submit">Login</button>
+
+        </form>
+
+        <p id="result"></p>
+
+        <p style="text-align:center;">
+            New user?
+            <a href="register.html">Create account</a>
+        </p>
+
+    </div>
+
+    <script>
+
+        document.getElementById("loginForm")
+        .addEventListener("submit", function(event) {
+
+            event.preventDefault();
+
+            let formData = new URLSearchParams();
+
+            formData.append("email",
+                document.getElementById("email").value);
+
+            formData.append("password",
+                document.getElementById("password").value);
+
+            fetch("login", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                },
+                body: formData
+            })
+
+            .then(response => response.text())
+
+            .then(result => {
+
+                document.getElementById("result").innerText = result;
+
+                if (result.trim() === "Login successful!") {
+
+                    window.location.href = "prediction.html";
+
+                }
+
+            })
+
+            .catch(error => {
+
+                document.getElementById("result").innerText =
+                    "Something went wrong. Please try again.";
+
+                console.log(error);
+
+            });
+
+        });
+
+    </script>
+
+</body>
+
+</html>
+

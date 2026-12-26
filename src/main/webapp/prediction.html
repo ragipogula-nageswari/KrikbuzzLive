@@ -1,0 +1,203 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Krikbuzz - Match Prediction</title>
+
+    <style>
+        body {
+            background: #071f18;
+            color: white;
+            font-family: Arial, sans-serif;
+            text-align: center;
+            padding: 40px 15px;
+        }
+
+        .navigation {
+            margin-bottom: 25px;
+        }
+
+        .navigation a {
+            color: #a8ffb0;
+            text-decoration: none;
+            margin: 0 10px;
+            font-size: 15px;
+        }
+
+        .navigation a:hover {
+            text-decoration: underline;
+        }
+
+        .card {
+            background: #123d2d;
+            max-width: 400px;
+            margin: auto;
+            padding: 30px;
+            border-radius: 15px;
+            border: 1px solid #286448;
+        }
+
+        h1 {
+            color: #a8ffb0;
+            margin-bottom: 20px;
+        }
+
+        h2 {
+            margin-bottom: 20px;
+        }
+
+        p {
+            font-size: 16px;
+        }
+
+        button {
+            display: block;
+            width: 100%;
+            padding: 15px;
+            margin-top: 18px;
+            background: #20563e;
+            color: white;
+            border: 1px solid #a8ffb0;
+            border-radius: 8px;
+            font-size: 17px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #347c50;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        #message {
+            margin-top: 20px;
+            color: #a8ffb0;
+            font-weight: bold;
+        }
+
+        #loginLink {
+            display: none;
+            margin-top: 15px;
+        }
+
+        #loginLink a {
+            color: #a8ffb0;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="navigation">
+        <a href="index.html">← Back to Home</a>
+        <a href="login.html">Login</a>
+        <a href="register.html">Register</a>
+    </div>
+
+    <div class="card">
+
+        <h1>Match Prediction</h1>
+
+        <h2>India vs Australia</h2>
+
+        <p>Who will win this match?</p>
+
+        <form id="predictionForm">
+
+            <button type="button" id="indiaBtn"
+                onclick="submitPrediction('India')">
+                India
+            </button>
+
+            <button type="button" id="australiaBtn"
+                onclick="submitPrediction('Australia')">
+                Australia
+            </button>
+
+        </form>
+
+        <p id="message"></p>
+
+        <p id="loginLink">
+            <a href="login.html">Click here to Login</a>
+        </p>
+
+    </div>
+
+    <script>
+
+        function submitPrediction(team) {
+
+            let message = document.getElementById("message");
+
+            let loginLink = document.getElementById("loginLink");
+
+            let indiaBtn = document.getElementById("indiaBtn");
+
+            let australiaBtn = document.getElementById("australiaBtn");
+
+            indiaBtn.disabled = true;
+            australiaBtn.disabled = true;
+
+            loginLink.style.display = "none";
+
+            message.textContent = "Submitting your prediction...";
+
+            let formData = new URLSearchParams();
+
+            formData.append("predictedWinner", team);
+
+            fetch("predict", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                },
+                body: formData
+            })
+
+            .then(response => {
+
+                if (response.status === 401) {
+                    throw new Error("Please login first!");
+                }
+
+                return response.text();
+            })
+
+            .then(result => {
+
+                message.textContent = result;
+
+            })
+
+            .catch(error => {
+
+                message.textContent = error.message;
+
+                if (error.message === "Please login first!") {
+                    loginLink.style.display = "block";
+                }
+
+            })
+
+            .finally(() => {
+
+                indiaBtn.disabled = false;
+                australiaBtn.disabled = false;
+
+            });
+
+        }
+
+    </script>
+
+</body>
+</html>
+

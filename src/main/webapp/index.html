@@ -1,0 +1,465 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Krikbuzz Live - Cricket Centre</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #071f18;
+            color: white;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 950px;
+            margin: auto;
+        }
+
+        header {
+            text-align: center;
+            padding: 25px 10px;
+        }
+
+        header h1 {
+            font-size: 32px;
+            color: #a8ffb0;
+        }
+
+        header p {
+            color: #c5d9ce;
+            margin-top: 8px;
+        }
+
+        .navbar {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 15px 0 25px;
+        }
+
+        .navbar a {
+            text-decoration: none;
+            color: white;
+            background: #20563e;
+            padding: 11px 17px;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: 0.3s;
+        }
+
+        .navbar a:hover {
+            background: #087f3c;
+            color: white;
+        }
+
+        /* Logout button styling */
+        .navbar a.logout {
+            background: #b51e2e;
+        }
+
+        .navbar a.logout:hover {
+            background: #e0273b;
+        }
+
+        .match-card {
+            background: #123d2d;
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            border: 1px solid #286448;
+        }
+
+        .match-title {
+            text-align: center;
+            margin-bottom: 12px;
+            font-size: 22px;
+        }
+
+        .match-id {
+            text-align: center;
+            color: #b7ff91;
+            margin-bottom: 18px;
+            font-size: 14px;
+        }
+
+        .live-status {
+            display: inline-block;
+            background: #b51e2e;
+            color: white;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            margin-bottom: 15px;
+            font-weight: bold;
+        }
+
+        .score-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .team-card {
+            background: #20563e;
+            padding: 22px;
+            border-radius: 12px;
+            text-align: center;
+        }
+
+        .team-card h3 {
+            font-size: 20px;
+            margin-bottom: 12px;
+        }
+
+        .team-card h2 {
+            font-size: 32px;
+            color: #b7ff91;
+        }
+
+        .innings {
+            text-align: center;
+            margin-top: 20px;
+            color: #c5e7d0;
+            font-size: 16px;
+        }
+
+        .commentary-card {
+            background: #123d2d;
+            padding: 22px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            border-left: 5px solid #a8ff68;
+        }
+
+        .commentary-card h2 {
+            color: #a8ffb0;
+            margin-bottom: 12px;
+        }
+
+        .commentary-text {
+            font-size: 18px;
+            color: white;
+        }
+
+        .feed-card {
+            background: #123d2d;
+            padding: 22px;
+            border-radius: 15px;
+        }
+
+        .feed-card h2 {
+            color: #a8ffb0;
+            margin-bottom: 18px;
+        }
+
+        .ball {
+            background: #20563e;
+            padding: 14px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            font-size: 14px;
+            line-height: 1.6;
+            border-left: 3px solid #70db91;
+        }
+
+        .footer {
+            text-align: center;
+            color: #a9c6b7;
+            margin-top: 25px;
+            font-size: 13px;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 12px;
+            }
+
+            header h1 {
+                font-size: 25px;
+            }
+
+            .score-container {
+                grid-template-columns: 1fr;
+            }
+
+            .team-card h2 {
+                font-size: 28px;
+            }
+
+            .match-card,
+            .commentary-card,
+            .feed-card {
+                padding: 17px;
+            }
+
+            .navbar a {
+                padding: 10px 12px;
+                font-size: 13px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+
+        <header>
+            <h1>🏏 Krikbuzz Live</h1>
+            <p>Your Live Cricket Match Centre</p>
+        </header>
+
+        <!-- Navigation Menu -->
+        <nav class="navbar">
+
+            <a href="index.html">🏠 Home</a>
+            <a href="login.html">🔐 Login</a>
+            <a href="register.html">📝 Register</a>
+            <a href="prediction.html">🎯 Predictions</a>
+            <a href="leaderboard.html">🏆 Leaderboard</a>
+            <a href="chat.html">💬 Fan Chat</a>
+            <a href="ask-match.html">🤖 Ask AI</a>
+
+            <!-- Logout Button -->
+            <a href="logout" class="logout">🚪 Logout</a>
+
+        </nav>
+
+        <!-- Live Match -->
+        <section class="match-card">
+
+            <div style="text-align:center;">
+                <span class="live-status" id="liveStatus">
+                    ● LIVE MATCH
+                </span>
+            </div>
+
+            <h2 class="match-title">
+                India vs Australia
+            </h2>
+
+            <p class="match-id" id="matchId">
+                Match ID: Loading...
+            </p>
+
+            <div class="score-container">
+
+                <div class="team-card">
+                    <h3>🇮🇳 India</h3>
+                    <h2 id="indiaScore">Waiting...</h2>
+                    <p>Team 1</p>
+                </div>
+
+                <div class="team-card">
+                    <h3>🇦🇺 Australia</h3>
+                    <h2 id="australiaScore">Waiting...</h2>
+                    <p>Team 2</p>
+                </div>
+
+            </div>
+
+            <p class="innings" id="innings">
+                Current Innings: Waiting...
+            </p>
+
+        </section>
+
+        <!-- Latest Commentary -->
+        <section class="commentary-card">
+
+            <h2>🏏 Latest Commentary</h2>
+
+            <p class="commentary-text" id="commentary">
+                Waiting for the next ball...
+            </p>
+
+        </section>
+
+        <!-- Ball Feed -->
+        <section class="feed-card">
+
+            <h2>📋 Ball-by-Ball Commentary</h2>
+
+            <div id="ballFeed">
+                Loading ball details...
+            </div>
+
+        </section>
+
+        <footer class="footer">
+            © 2026 Krikbuzz Live | Live Cricket Updates
+        </footer>
+
+    </div>
+
+    <script>
+
+        let currentMatchId = null;
+
+        let socket = new WebSocket(
+            "ws://localhost:8081/KrikbuzzLive/live"
+        );
+
+        socket.onopen = function() {
+            console.log("WebSocket Connected!");
+        };
+
+        socket.onmessage = function(event) {
+
+            let data = JSON.parse(event.data);
+
+            // Handle new match notification
+            if (data.type === "NEW_MATCH") {
+
+                currentMatchId = data.matchId;
+
+                document.getElementById("matchId").textContent =
+                    "Match ID: " + currentMatchId;
+
+                document.getElementById("indiaScore").textContent = "0/0";
+                document.getElementById("australiaScore").textContent = "0/0";
+
+                document.getElementById("innings").textContent =
+                    "Current Innings: 1";
+
+                document.getElementById("commentary").textContent =
+                    "A new India vs Australia match has started!";
+
+                document.getElementById("liveStatus").textContent =
+                    "● LIVE MATCH";
+
+                loadBallFeed();
+
+                return;
+            }
+
+            // Handle normal ball updates
+            if (data.type === "BALL_UPDATE") {
+
+                document.getElementById("indiaScore").textContent =
+                    data.indiaRuns + "/" + data.indiaWickets;
+
+                document.getElementById("australiaScore").textContent =
+                    data.australiaRuns + "/" + data.australiaWickets;
+
+                document.getElementById("innings").textContent =
+                    "Current Innings: " + data.innings;
+
+                document.getElementById("commentary").textContent =
+                    data.commentary;
+
+                if (data.matchId !== undefined) {
+
+                    currentMatchId = data.matchId;
+
+                    document.getElementById("matchId").textContent =
+                        "Match ID: " + currentMatchId;
+                }
+
+                loadBallFeed();
+            }
+
+            // Handle Gemini AI commentary updates
+            if (data.type === "COMMENTARY_UPDATE") {
+
+                if (data.matchId === currentMatchId) {
+
+                    document.getElementById("commentary").textContent =
+                        data.commentary;
+
+                    console.log("Gemini AI Commentary:", data.commentary);
+
+                    loadBallFeed();
+                }
+            }
+        };
+
+        socket.onerror = function() {
+            console.log("WebSocket connection error!");
+        };
+
+        socket.onclose = function() {
+            console.log("WebSocket disconnected!");
+        };
+
+        function loadBallFeed() {
+
+            fetch("ball-feed")
+                .then(response => {
+
+                    if (!response.ok) {
+                        throw new Error("Failed to load ball feed");
+                    }
+
+                    return response.json();
+                })
+
+                .then(balls => {
+
+                    let feed = document.getElementById("ballFeed");
+
+                    feed.innerHTML = "";
+
+                    if (balls.length === 0) {
+
+                        feed.textContent = "Waiting for the first ball...";
+
+                        return;
+                    }
+
+                    balls.forEach(ball => {
+
+                        let div = document.createElement("div");
+
+                        div.className = "ball";
+
+                        let team = ball.innings === 1
+                            ? "🇮🇳 India"
+                            : "🇦🇺 Australia";
+
+                        let heading = document.createElement("strong");
+
+                        heading.textContent = team;
+
+                        div.appendChild(heading);
+
+                        let details = document.createElement("span");
+
+                        details.textContent =
+                            " | Over: " + ball.overNumber +
+                            "." + ball.ballNumber +
+                            " | Runs: " + ball.runs +
+                            " | " + (ball.wicket
+                                ? "WICKET"
+                                : ball.commentary);
+
+                        div.appendChild(details);
+
+                        feed.appendChild(div);
+                    });
+
+                })
+
+                .catch(error => {
+                    console.log("Error loading ball feed:", error);
+                });
+        }
+
+        // Load existing ball feed when page opens
+        loadBallFeed();
+
+    </script>
+
+</body>
+</html>

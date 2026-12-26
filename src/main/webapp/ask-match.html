@@ -1,0 +1,195 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Krikbuzz AI - Ask the Match</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f0f7f1;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 650px;
+            margin: 40px auto;
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            color: #087f3c;
+            text-align: center;
+        }
+
+        .description {
+            text-align: center;
+            color: #666;
+        }
+
+        input {
+            width: 100%;
+            padding: 13px;
+            box-sizing: border-box;
+            border: 1px solid #ccc;
+            border-radius: 7px;
+            margin-top: 20px;
+            font-size: 15px;
+        }
+
+        button {
+            width: 100%;
+            padding: 13px;
+            margin-top: 12px;
+            background: #087f3c;
+            color: white;
+            border: none;
+            border-radius: 7px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #05632e;
+        }
+
+        button:disabled {
+            background: #888;
+            cursor: not-allowed;
+        }
+
+        .answer-box {
+            margin-top: 22px;
+            padding: 15px;
+            background: #e8f5e9;
+            border-radius: 8px;
+            display: none;
+            line-height: 1.6;
+            overflow-wrap: anywhere;
+        }
+
+        .back {
+            display: block;
+            text-align: center;
+            margin-top: 20px;
+            color: #087f3c;
+            text-decoration: none;
+        }
+
+        .back:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+
+        <h1>🏏 Ask the Match</h1>
+
+        <p class="description">
+            Ask Krikbuzz AI anything about the live match!
+        </p>
+
+        <input
+            type="text"
+            id="question"
+            placeholder="Example: What is India's current score?"
+        >
+
+        <button id="askButton" onclick="askQuestion()">
+            Ask AI
+        </button>
+
+        <div class="answer-box" id="answerBox">
+            <strong>🤖 Krikbuzz AI Answer:</strong>
+            <p id="answer"></p>
+        </div>
+
+        <a href="index.html" class="back">
+            ← Back to Live Score
+        </a>
+
+    </div>
+
+    <script>
+
+        async function askQuestion() {
+
+            const question =
+                document.getElementById("question").value.trim();
+
+            const answerBox =
+                document.getElementById("answerBox");
+
+            const answer =
+                document.getElementById("answer");
+
+            const button =
+                document.getElementById("askButton");
+
+            if (!question) {
+                alert("Please enter your question!");
+                return;
+            }
+
+            button.disabled = true;
+            button.innerText = "AI is thinking...";
+
+            answerBox.style.display = "block";
+            answer.innerText = "Please wait...";
+
+            try {
+
+                const response = await fetch("ask-match", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type":
+                            "application/x-www-form-urlencoded; charset=UTF-8"
+                    },
+                    body: "question=" +
+                        encodeURIComponent(question)
+                });
+
+                const result = await response.text();
+
+                if (!response.ok) {
+                    throw new Error(result);
+                }
+
+                answer.innerText = result;
+
+            } catch (error) {
+
+                answer.innerText =
+                    "Unable to get an answer. Please try again.";
+
+                console.error("Ask Match Error:", error);
+
+            } finally {
+
+                button.disabled = false;
+                button.innerText = "Ask AI";
+
+            }
+        }
+
+        document.getElementById("question")
+            .addEventListener("keydown", function(event) {
+                if (event.key === "Enter") {
+                    askQuestion();
+                }
+            });
+
+    </script>
+
+</body>
+</html>

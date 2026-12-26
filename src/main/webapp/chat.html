@@ -1,0 +1,244 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Krikbuzz Live - Fan Chat</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #e8f5e9;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: auto;
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 3px 10px #aaa;
+        }
+
+        .navigation {
+            margin-bottom: 20px;
+        }
+
+        .navigation a {
+            color: #087f23;
+            text-decoration: none;
+            font-weight: bold;
+            margin-right: 15px;
+        }
+
+        .navigation a:hover {
+            text-decoration: underline;
+        }
+
+        h1 {
+            text-align: center;
+            color: #087f23;
+        }
+
+        #chatBox {
+            height: 400px;
+            overflow-y: auto;
+            border: 1px solid #ccc;
+            padding: 12px;
+            margin-bottom: 15px;
+            border-radius: 8px;
+        }
+
+        .chat-message {
+            background: #e8f5e9;
+            padding: 10px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            overflow-wrap: anywhere;
+        }
+
+        input {
+            width: 75%;
+            padding: 12px;
+            box-sizing: border-box;
+        }
+
+        button {
+            padding: 12px;
+            background: #087f23;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #056019;
+        }
+
+        #status {
+            margin-top: 15px;
+            color: #087f23;
+        }
+
+        #status a {
+            color: #087f23;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+
+        <div class="navigation">
+            <a href="index.html">← Back to Home</a>
+            <a href="login.html">Login Here</a>
+        </div>
+
+        <h1>🏏 Krikbuzz Fan Chat</h1>
+
+        <div id="chatBox">
+            Loading messages...
+        </div>
+
+        <input type="text" id="message"
+               placeholder="Type your message...">
+
+        <button onclick="sendMessage()">Send</button>
+
+        <p id="status"></p>
+
+    </div>
+
+    <script>
+
+        let socket = new WebSocket(
+            "ws://localhost:8081/KrikbuzzLive/live"
+        );
+
+        socket.onopen = function() {
+            console.log("Chat connected!");
+        };
+
+        socket.onmessage = function(event) {
+
+            let data = JSON.parse(event.data);
+
+            if (data.type === "CHAT_MESSAGE") {
+                displayMessage(data);
+            }
+        };
+
+        socket.onerror = function() {
+            console.log("Chat connection error!");
+        };
+
+        function sendMessage() {
+
+            let message =
+                document.getElementById("message").value.trim();
+
+            if (message === "") {
+                alert("Please enter a message!");
+                return;
+            }
+
+            let formData = new URLSearchParams();
+
+            formData.append("message", message);
+
+            fetch("send-chat", {
+                method: "POST",
+                headers: {
+                    "Content-Type":
+                    "application/x-www-form-urlencoded"
+                },
+                body: formData
+            })
+
+            .then(response => response.text())
+
+            .then(result => {
+
+                let status = document.getElementById("status");
+
+                if (result === "Please login first.") {
+
+                    status.innerHTML =
+                        'Please login first. <a href="login.html">Login Here</a>';
+
+                } else {
+
+                    status.textContent = result;
+                }
+
+                if (result === "Message sent successfully!") {
+
+                    document.getElementById("message").value = "";
+                }
+
+            })
+
+            .catch(error => console.log(error));
+        }
+
+        function loadChatHistory() {
+
+            fetch("chat-history")
+
+            .then(response => response.json())
+
+            .then(messages => {
+
+                let chatBox =
+                    document.getElementById("chatBox");
+
+                chatBox.innerHTML = "";
+
+                messages.reverse().forEach(message => {
+                    displayMessage(message);
+                });
+
+            })
+
+            .catch(error =>
+                console.log("History error:", error)
+            );
+        }
+
+        function displayMessage(data) {
+
+            let chatBox =
+                document.getElementById("chatBox");
+
+            let div = document.createElement("div");
+
+            div.className = "chat-message";
+
+            let name = document.createElement("strong");
+
+            name.textContent = data.userName + ": ";
+
+            let message = document.createElement("span");
+
+            message.textContent = data.message;
+
+            div.appendChild(name);
+            div.appendChild(message);
+
+            chatBox.appendChild(div);
+
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        loadChatHistory();
+
+    </script>
+
+</body>
+</html>
