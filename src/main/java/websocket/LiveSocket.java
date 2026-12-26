@@ -2,6 +2,7 @@
 package websocket;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -27,21 +28,30 @@ public class LiveSocket {
     private static final Map<Integer, Set<Session>> clients =
             new ConcurrentHashMap<>();
 
+    private static final Map<Integer, Object> matchLocks =
+            new ConcurrentHashMap<>();
+
     private static final Gson gson = new Gson();
 
     @OnOpen
     public void onOpen(Session session) {
 
         try {
-            String matchParam =
-                    session.getRequestParameterMap()
-                           .get("matchId").get(0);
+            Map<String, List<String>> params =
+                    session.getRequestParameterMap();
+
+            if (params.get("matchId") == null ||
+                params.get("matchId").isEmpty()) {
+                session.close();
+                return;
+            }
+
+            String matchParam = params.get("matchId").get(0);
 
             String sinceParam =
-                    session.getRequestParameterMap()
-                           .get("since") != null
-                    ? session.getRequestParameterMap()
-                             .get("since").get(0)
+                    params.get("since") != null &&
+                    !params.get("since").isEmpty()
+                    ? params.get("since").get(0)
                     : "0";
 
             int matchId = Integer.parseInt(matchParam);
@@ -52,25 +62,43 @@ public class LiveSocket {
                 return;
             }
 
-            session.getUserProperties().put("matchId", matchId);
+            Object lock = matchLocks.computeIfAbsent(
+                    matchId, key -> new Object()
+            );
 
-            clients.computeIfAbsent(
-                    matchId, key -> new CopyOnWriteArraySet<>()
-            ).add(session);
+            synchronized (lock) {
 
-            // Replay missed balls before live updates
-            BallDAO dao = new BallDAO();
+                session.getUserProperties().put("matchId", matchId);
+                session.getUserProperties().put("lastSeq", since);
 
-            for (Ball ball : dao.getBallsSince(matchId, since)) {
+                // Replay missed balls before joining live updates
+                BallDAO dao = new BallDAO();
 
-                JsonObject json = new JsonObject();
+                List<Ball> missedBalls =
+                        dao.getBallsSince(matchId, since);
 
-                json.addProperty("type", "ball");
-                json.addProperty("seq", ball.getSeq());
+                int lastSeq = since;
 
-                session.getBasicRemote().sendText(
-                        gson.toJson(json)
-                );
+                for (Ball ball : missedBalls) {
+
+                    JsonObject json = new JsonObject();
+                    json.addProperty("type", "ball");
+                    json.addProperty("seq", ball.getSeq());
+
+                    session.getBasicRemote().sendText(
+                            gson.toJson(json)
+                    );
+
+                    lastSeq = Math.max(lastSeq, ball.getSeq());
+                }
+
+                session.getUserProperties().put("lastSeq", lastSeq);
+
+                // Join live updates only after replay finishes
+                clients.computeIfAbsent(
+                        matchId,
+                        key -> new CopyOnWriteArraySet<>()
+                ).add(session);
             }
 
             System.out.println(
@@ -130,32 +158,72 @@ public class LiveSocket {
         }
     }
 
-    // Send a ball update to clients of the same match
+    // Send a ball update with sequence number
     public static void sendBallUpdate(int matchId, int seq) {
 
-        JsonObject json = new JsonObject();
+        Object lock = matchLocks.computeIfAbsent(
+                matchId, key -> new Object()
+        );
 
-        json.addProperty("type", "ball");
-        json.addProperty("seq", seq);
+        synchronized (lock) {
 
-        broadcastToMatch(matchId, gson.toJson(json));
+            JsonObject json = new JsonObject();
+            json.addProperty("type", "ball");
+            json.addProperty("seq", seq);
+
+            String message = gson.toJson(json);
+
+            Set<Session> matchClients = clients.get(matchId);
+
+            if (matchClients == null) {
+                return;
+            }
+
+            for (Session client : matchClients) {
+
+                if (!client.isOpen()) {
+                    matchClients.remove(client);
+                    continue;
+                }
+
+                Object previous =
+                        client.getUserProperties().get("lastSeq");
+
+                int lastSeq = previous instanceof Integer
+                        ? (Integer) previous : 0;
+
+                if (seq > lastSeq) {
+
+                    client.getAsyncRemote().sendText(message);
+
+                    client.getUserProperties().put("lastSeq", seq);
+                }
+            }
+        }
     }
 
     private static void broadcastToMatch(
             int matchId, String message) {
 
-        Set<Session> matchClients = clients.get(matchId);
+        Object lock = matchLocks.computeIfAbsent(
+                matchId, key -> new Object()
+        );
 
-        if (matchClients == null) {
-            return;
-        }
+        synchronized (lock) {
 
-        for (Session client : matchClients) {
+            Set<Session> matchClients = clients.get(matchId);
 
-            if (client.isOpen()) {
-                client.getAsyncRemote().sendText(message);
-            } else {
-                matchClients.remove(client);
+            if (matchClients == null) {
+                return;
+            }
+
+            for (Session client : matchClients) {
+
+                if (client.isOpen()) {
+                    client.getAsyncRemote().sendText(message);
+                } else {
+                    matchClients.remove(client);
+                }
             }
         }
     }
