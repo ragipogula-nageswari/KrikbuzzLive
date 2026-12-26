@@ -163,3 +163,4 @@ The following features have been tested on the deployed application:
 - Add push notifications for important match events.
 - Improve AI innings summaries.
 - Enhance mobile experience and offline support.
+Deployment update - December 26, 2026.
