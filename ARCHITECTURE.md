@@ -37,40 +37,49 @@ flowchart TD
     G[Java Match Simulator] --> F
     G --> D
     C <--> H[Google Gemini API]
-    D -->|Live Score Updates| B
 ```
 
 ### Frontend
+
 The frontend provides the user interface for live scores, ball updates, registration, login, predictions, leaderboard, fan chat and AI assistance.
 
 ### Backend
+
 Java Servlets handle registration, authentication, match information, predictions, leaderboard data, chat messages and AI-related requests.
 
 ### Database
-MySQL stores user details, match information, ball records, predictions and chat messages. JDBC connects the Java backend with MySQL.
+
+MySQL stores user details, match information, ball records, predictions and chat messages. JDBC connects the Java backend with the MySQL database.
 
 ### Match Simulator
+
 A Java-based simulator generates cricket ball events, updates match scores and wickets, and saves ball-by-ball records in MySQL.
 
 ### WebSocket
+
 WebSocket provides real-time communication between the server and connected browsers. It distributes live match updates without requiring users to refresh the page.
 
+### Fan Chat
+
+Fan Chat uses periodic HTTP polling to retrieve new messages automatically without requiring a manual page refresh.
+
 ### AI Integration
-Google Gemini API is used for match-related question answering, AI-generated commentary and chat moderation.
+
+Google Gemini API is used for match-related question answering, AI-generated commentary and AI-assisted chat moderation.
 
 ## 4. Main Application Modules
 
 1. **User Management:** Registration, login and logout.
 2. **Live Match:** Displays current scores and ball-by-ball updates.
 3. **Match Simulator:** Generates automatic cricket match events.
-4. **Prediction:** Allows users to predict the winning team.
+4. **Prediction:** Allows users to predict match outcomes.
 5. **Leaderboard:** Displays rankings based on prediction points.
 6. **Fan Chat:** Allows users to send and receive messages.
 7. **AI Assistance:** Provides match-related answers and AI-powered features.
 
 ## 5. Database Design
 
-The application uses five MySQL tables.
+The application uses five main MySQL tables.
 
 ### 5.1 Users
 
@@ -101,8 +110,8 @@ The application uses five MySQL tables.
 
 | Column | Data Type | Description |
 |---|---|---|
-| id | INT | Primary key |
-| match_id | INT | Foreign key referencing matches.id |
+| id | INT | Primary key and delivery sequence |
+| match_id | INT | Match ID |
 | innings | INT | Innings number |
 | over_number | INT | Over number |
 | ball_number | INT | Ball number |
@@ -112,3 +121,58 @@ The application uses five MySQL tables.
 | created_at | TIMESTAMP | Record creation time |
 
 ### 5.4 Predictions
+
+| Column | Data Type | Description |
+|---|---|---|
+| id | INT | Primary key |
+| user_id | INT | User ID |
+| match_id | INT | Match ID |
+| predicted_winner | VARCHAR(100) | Predicted winning team |
+| points | INT | Points earned |
+
+### 5.5 Chat Messages
+
+| Column | Data Type | Description |
+|---|---|---|
+| id | INT | Primary key |
+| user_id | INT | User who sent the message |
+| match_id | INT | Related match ID |
+| message | TEXT | Chat message |
+| created_at | TIMESTAMP | Message creation time |
+
+*Note: Confirm these columns and data types against your actual MySQL tables.*
+
+## 6. Data Flow
+
+1. Users open the application in a browser.
+2. The frontend sends requests to Java Servlets.
+3. Servlets communicate with MySQL using JDBC.
+4. The match simulator generates ball events and saves them in the database.
+5. WebSockets distribute live match updates.
+6. Fan Chat retrieves new messages using periodic polling.
+7. Predictions and leaderboard use stored user and match data.
+8. Google Gemini provides AI-powered match assistance.
+
+## 7. Technical Decisions and Trade-offs
+
+- **Java Servlets:** Handle backend requests and application logic.
+- **MySQL:** Stores users, matches, balls, predictions and chat messages.
+- **JDBC:** Connects Java with the database.
+- **WebSocket:** Provides real-time match updates.
+- **Chat Polling:** Automatically retrieves messages but creates repeated HTTP requests.
+- **Google Gemini:** Provides AI-powered commentary and match answers. API limits may temporarily affect availability.
+- **Railway:** Hosts the application online.
+
+## 8. AI Usage
+
+Google Gemini API is used for match-related commentary, answering questions using available match information and assisting with chat moderation.
+
+AI tools were also used during development for debugging, understanding errors and improving the application. Generated code was reviewed and tested during development.
+
+## 9. Future Improvements
+
+- Improve WebSocket scalability.
+- Add notifications for important match events.
+- Improve AI-generated innings summaries.
+- Enhance mobile responsiveness.
+- Improve error handling and monitoring.
