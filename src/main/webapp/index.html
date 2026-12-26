@@ -305,11 +305,17 @@
 
     <script>
 
-        let currentMatchId = null;
+    let currentMatchId = null;
 
-        let socket = new WebSocket(
-            "ws://localhost:8081/KrikbuzzLive/live"
-        );
+    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+
+    const contextPath = window.location.pathname.startsWith("/KrikbuzzLive/")
+        ? "/KrikbuzzLive"
+        : "";
+
+    let socket = new WebSocket(
+        protocol + "//" + window.location.host + contextPath + "/live"
+    );
 
         socket.onopen = function() {
             console.log("WebSocket Connected!");
