@@ -6,6 +6,12 @@ Krikbuzz Live is a cricket web application that I developed to make following a 
 
 I have also added some AI features to provide match commentary and answer questions related to the ongoing match.
 
+## Live Demo
+
+**Live Application:** https://krikbuzzlive-production-530be664.up.railway.app/
+
+**GitHub Repository:** https://github.com/ragipogula-nageswari/KrikbuzzLive
+
 ## Features
 
 - **Live Scoreboard:** Shows the current match score, wickets and innings details.
@@ -42,6 +48,7 @@ I have also added some AI features to provide match commentary and answer questi
 - Google Gemini AI
 - Eclipse IDE
 - Git and GitHub
+- Railway
 
 ## How the Project Works
 
@@ -75,7 +82,7 @@ Open MySQL and create the database:
 CREATE DATABASE krikbuzz_live;
 ```
 
-Create the required tables using the database schema included with the project.
+Create the required database tables before running the application.
 
 ### 3. Set the environment variables
 
@@ -120,6 +127,12 @@ I used Google Gemini AI to add the following features:
 
 These features require a valid Gemini API key and available API quota.
 
+## Deployment
+
+The application is deployed using Railway and can be accessed online.
+
+**Live URL:** https://krikbuzzlive-production-530be664.up.railway.app/
+
 ## Future Improvements
 
 There are still some things I would like to improve in this project:
@@ -128,10 +141,4 @@ There are still some things I would like to improve in this project:
 - Add more cricket formats and match details.
 - Improve the application for multiple users.
 - Include more player statistics.
-- Deploy the application so that it can be accessed online.
-
-## Developed By
-
-**Ragipogula Nageswari**
-
-GitHub: [ragipogula-nageswari](https://github.com/ragipogula-nageswari)
+- Improve real-time chat
