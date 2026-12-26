@@ -63,7 +63,6 @@
             color: white;
         }
 
-        /* Logout button styling */
         .navbar a.logout {
             background: #b51e2e;
         }
@@ -213,144 +212,319 @@
 
 <body>
 
-    <div class="container">
+<div class="container">
 
-        <header>
-            <h1>🏏 Krikbuzz Live</h1>
-            <p>Your Live Cricket Match Centre</p>
-        </header>
+    <header>
+        <h1>🏏 Krikbuzz Live</h1>
+        <p>Your Live Cricket Match Centre</p>
+    </header>
 
-        <!-- Navigation Menu -->
-        <nav class="navbar">
+    <nav class="navbar">
+        <a href="index.html">🏠 Home</a>
+        <a href="login.html">🔐 Login</a>
+        <a href="register.html">📝 Register</a>
+        <a href="prediction.html">🎯 Predictions</a>
+        <a href="leaderboard.html">🏆 Leaderboard</a>
+        <a href="chat.html">💬 Fan Chat</a>
+        <a href="ask-match.html">🤖 Ask AI</a>
+        <a href="logout" class="logout">🚪 Logout</a>
+    </nav>
 
-            <a href="index.html">🏠 Home</a>
-            <a href="login.html">🔐 Login</a>
-            <a href="register.html">📝 Register</a>
-            <a href="prediction.html">🎯 Predictions</a>
-            <a href="leaderboard.html">🏆 Leaderboard</a>
-            <a href="chat.html">💬 Fan Chat</a>
-            <a href="ask-match.html">🤖 Ask AI</a>
+    <section class="match-card">
 
-            <!-- Logout Button -->
-            <a href="logout" class="logout">🚪 Logout</a>
+        <div style="text-align:center;">
+            <span class="live-status" id="liveStatus">
+                ● LIVE MATCH
+            </span>
+        </div>
 
-        </nav>
+        <h2 class="match-title">India vs Australia</h2>
 
-        <!-- Live Match -->
-        <section class="match-card">
+        <p class="match-id" id="matchId">
+            Match ID: Loading...
+        </p>
 
-            <div style="text-align:center;">
-                <span class="live-status" id="liveStatus">
-                    ● LIVE MATCH
-                </span>
+        <div class="score-container">
+
+            <div class="team-card">
+                <h3>🇮🇳 India</h3>
+                <h2 id="indiaScore">Waiting...</h2>
+                <p>Team 1</p>
             </div>
 
-            <h2 class="match-title">
-                India vs Australia
-            </h2>
-
-            <p class="match-id" id="matchId">
-                Match ID: Loading...
-            </p>
-
-            <div class="score-container">
-
-                <div class="team-card">
-                    <h3>🇮🇳 India</h3>
-                    <h2 id="indiaScore">Waiting...</h2>
-                    <p>Team 1</p>
-                </div>
-
-                <div class="team-card">
-                    <h3>🇦🇺 Australia</h3>
-                    <h2 id="australiaScore">Waiting...</h2>
-                    <p>Team 2</p>
-                </div>
-
+            <div class="team-card">
+                <h3>🇦🇺 Australia</h3>
+                <h2 id="australiaScore">Waiting...</h2>
+                <p>Team 2</p>
             </div>
 
-            <p class="innings" id="innings">
-                Current Innings: Waiting...
-            </p>
+        </div>
 
-        </section>
+        <p class="innings" id="innings">
+            Current Innings: Waiting...
+        </p>
 
-        <!-- Latest Commentary -->
-        <section class="commentary-card">
+    </section>
 
-            <h2>🏏 Latest Commentary</h2>
+    <section class="commentary-card">
+        <h2>🏏 Latest Commentary</h2>
+        <p class="commentary-text" id="commentary">
+            Waiting for the next ball...
+        </p>
+    </section>
 
-            <p class="commentary-text" id="commentary">
-                Waiting for the next ball...
-            </p>
+    <section class="feed-card">
+        <h2>📋 Ball-by-Ball Commentary</h2>
+        <div id="ballFeed">Loading ball details...</div>
+    </section>
 
-        </section>
+    <footer class="footer">
+        © 2026 Krikbuzz Live | Live Cricket Updates
+    </footer>
 
-        <!-- Ball Feed -->
-        <section class="feed-card">
+</div>
 
-            <h2>📋 Ball-by-Ball Commentary</h2>
+<script>
 
-            <div id="ballFeed">
-                Loading ball details...
-            </div>
+let currentMatchId = null;
+let lastSeq = 0;
+let socket = null;
+let reconnectTimer = null;
+let reconnectDelay = 2000;
+let loadingBalls = false;
 
-        </section>
-
-        <footer class="footer">
-            © 2026 Krikbuzz Live | Live Cricket Updates
-        </footer>
-
-    </div>
-
-    <script>
-
-    let currentMatchId = null;
-
-    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-
-    const contextPath = window.location.pathname.startsWith("/KrikbuzzLive/")
+const contextPath =
+    window.location.pathname.startsWith("/KrikbuzzLive/")
         ? "/KrikbuzzLive"
         : "";
 
-    let socket = new WebSocket(
-        protocol + "//" + window.location.host + contextPath + "/live"
-    );
+function updateScore(match) {
 
-        socket.onopen = function() {
-            console.log("WebSocket Connected!");
-        };
+    document.getElementById("matchId").textContent =
+        "Match ID: " + match.id;
 
-        socket.onmessage = function(event) {
+    document.getElementById("indiaScore").textContent =
+        match.team1Score + "/" + match.team1Wickets;
 
-            let data = JSON.parse(event.data);
+    document.getElementById("australiaScore").textContent =
+        match.team2Score + "/" + match.team2Wickets;
 
-            // Handle new match notification
+    document.getElementById("liveStatus").textContent =
+        match.status === "LIVE" ? "● LIVE MATCH" : match.status;
+}
+
+async function initializeMatch() {
+
+    try {
+
+        const response = await fetch(contextPath + "/api/matches");
+
+        if (!response.ok) {
+            throw new Error("Failed to load matches");
+        }
+
+        const matches = await response.json();
+
+        if (!matches || matches.length === 0) {
+
+            document.getElementById("matchId").textContent =
+                "No match available";
+
+            return;
+        }
+
+        const match = matches.find(m =>
+            String(m.status).toUpperCase() === "LIVE"
+        ) || matches[0];
+
+        currentMatchId = Number(match.id);
+
+        updateScore(match);
+
+        await loadBallFeed();
+
+        connectWebSocket();
+
+    } catch (error) {
+
+        console.error("Match initialization error:", error);
+
+        document.getElementById("matchId").textContent =
+            "Unable to load match";
+    }
+}
+
+async function loadBallFeed() {
+
+    if (!currentMatchId || loadingBalls) return;
+
+    loadingBalls = true;
+
+    try {
+
+        const response = await fetch(
+            contextPath + "/api/matches/" +
+            currentMatchId + "/balls?since=0"
+        );
+
+        if (!response.ok) {
+            throw new Error("Failed to load ball feed");
+        }
+
+        const result = await response.json();
+        const balls = result.balls || [];
+
+        const feed = document.getElementById("ballFeed");
+
+        feed.innerHTML = "";
+        lastSeq = 0;
+
+        balls.forEach(ball => {
+
+            addBallToFeed(ball);
+
+            lastSeq = Math.max(
+                lastSeq,
+                Number(ball.seq || 0)
+            );
+        });
+
+        if (balls.length === 0) {
+            feed.textContent = "Waiting for the first ball...";
+        }
+
+    } catch (error) {
+
+        console.error("Ball feed error:", error);
+
+    } finally {
+
+        loadingBalls = false;
+    }
+}
+
+function addBallToFeed(ball) {
+
+    const feed = document.getElementById("ballFeed");
+
+    const div = document.createElement("div");
+    div.className = "ball";
+
+    const team = Number(ball.innings) === 1
+        ? "🇮🇳 India"
+        : "🇦🇺 Australia";
+
+    const heading = document.createElement("strong");
+    heading.textContent = team;
+
+    const details = document.createElement("span");
+
+    details.textContent =
+        " | Over: " + ball.overNumber +
+        "." + ball.ballNumber +
+        " | Runs: " + ball.runs +
+        " | " + (ball.wicket
+            ? "WICKET"
+            : ball.commentary);
+
+    div.appendChild(heading);
+    div.appendChild(details);
+
+    feed.prepend(div);
+}
+
+async function syncNewBalls() {
+
+    if (!currentMatchId) return;
+
+    try {
+
+        const response = await fetch(
+            contextPath + "/api/matches/" +
+            currentMatchId + "/balls?since=" + lastSeq
+        );
+
+        if (!response.ok) return;
+
+        const result = await response.json();
+
+        const balls = result.balls || [];
+
+        balls.forEach(ball => {
+
+            const seq = Number(ball.seq || 0);
+
+            if (seq > lastSeq) {
+
+                lastSeq = seq;
+
+                addBallToFeed(ball);
+            }
+        });
+
+    } catch (error) {
+
+        console.error("Ball synchronization error:", error);
+    }
+}
+
+function connectWebSocket() {
+
+    if (!currentMatchId) return;
+
+    if (socket) {
+        socket.close();
+    }
+
+    if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+    }
+
+    const protocol =
+        window.location.protocol === "https:"
+            ? "wss:"
+            : "ws:";
+
+    const wsURL =
+        protocol + "//" + window.location.host +
+        contextPath + "/ws?matchId=" +
+        currentMatchId + "&since=" + lastSeq;
+
+    socket = new WebSocket(wsURL);
+
+    socket.onopen = function() {
+
+        console.log("WebSocket connected:", wsURL);
+
+        reconnectDelay = 2000;
+    };
+
+    socket.onmessage = async function(event) {
+
+        try {
+
+            const data = JSON.parse(event.data);
+
             if (data.type === "NEW_MATCH") {
 
-                currentMatchId = data.matchId;
-
-                document.getElementById("matchId").textContent =
-                    "Match ID: " + currentMatchId;
-
-                document.getElementById("indiaScore").textContent = "0/0";
-                document.getElementById("australiaScore").textContent = "0/0";
-
-                document.getElementById("innings").textContent =
-                    "Current Innings: 1";
-
-                document.getElementById("commentary").textContent =
-                    "A new India vs Australia match has started!";
-
-                document.getElementById("liveStatus").textContent =
-                    "● LIVE MATCH";
-
-                loadBallFeed();
+                await initializeMatch();
 
                 return;
             }
 
-            // Handle normal ball updates
+            if (data.matchId !== undefined &&
+                Number(data.matchId) !== currentMatchId) {
+                return;
+            }
+
+            if (data.type === "ball") {
+
+                if (Number(data.seq) > lastSeq) {
+                    await syncNewBalls();
+                }
+            }
+
             if (data.type === "BALL_UPDATE") {
 
                 document.getElementById("indiaScore").textContent =
@@ -363,109 +537,51 @@
                     "Current Innings: " + data.innings;
 
                 document.getElementById("commentary").textContent =
-                    data.commentary;
-
-                if (data.matchId !== undefined) {
-
-                    currentMatchId = data.matchId;
-
-                    document.getElementById("matchId").textContent =
-                        "Match ID: " + currentMatchId;
-                }
-
-                loadBallFeed();
+                    data.commentary || "Ball update received.";
             }
 
-            // Handle Gemini AI commentary updates
             if (data.type === "COMMENTARY_UPDATE") {
 
-                if (data.matchId === currentMatchId) {
+                document.getElementById("commentary").textContent =
+                    data.commentary;
 
-                    document.getElementById("commentary").textContent =
-                        data.commentary;
-
-                    console.log("Gemini AI Commentary:", data.commentary);
-
-                    loadBallFeed();
-                }
             }
-        };
 
-        socket.onerror = function() {
-            console.log("WebSocket connection error!");
-        };
+        } catch (error) {
 
-        socket.onclose = function() {
-            console.log("WebSocket disconnected!");
-        };
-
-        function loadBallFeed() {
-
-            fetch("ball-feed")
-                .then(response => {
-
-                    if (!response.ok) {
-                        throw new Error("Failed to load ball feed");
-                    }
-
-                    return response.json();
-                })
-
-                .then(balls => {
-
-                    let feed = document.getElementById("ballFeed");
-
-                    feed.innerHTML = "";
-
-                    if (balls.length === 0) {
-
-                        feed.textContent = "Waiting for the first ball...";
-
-                        return;
-                    }
-
-                    balls.forEach(ball => {
-
-                        let div = document.createElement("div");
-
-                        div.className = "ball";
-
-                        let team = ball.innings === 1
-                            ? "🇮🇳 India"
-                            : "🇦🇺 Australia";
-
-                        let heading = document.createElement("strong");
-
-                        heading.textContent = team;
-
-                        div.appendChild(heading);
-
-                        let details = document.createElement("span");
-
-                        details.textContent =
-                            " | Over: " + ball.overNumber +
-                            "." + ball.ballNumber +
-                            " | Runs: " + ball.runs +
-                            " | " + (ball.wicket
-                                ? "WICKET"
-                                : ball.commentary);
-
-                        div.appendChild(details);
-
-                        feed.appendChild(div);
-                    });
-
-                })
-
-                .catch(error => {
-                    console.log("Error loading ball feed:", error);
-                });
+            console.error("WebSocket message error:", error);
         }
+    };
 
-        // Load existing ball feed when page opens
-        loadBallFeed();
+    socket.onerror = function(error) {
 
-    </script>
+        console.error("WebSocket connection error:", error);
+    };
+
+    socket.onclose = function() {
+
+        console.log("WebSocket disconnected");
+
+        if (currentMatchId) {
+
+            reconnectTimer = setTimeout(() => {
+
+                connectWebSocket();
+
+            }, reconnectDelay);
+
+            reconnectDelay = Math.min(
+                reconnectDelay * 2,
+                15000
+            );
+        }
+    };
+}
+
+// Start application
+initializeMatch();
+
+</script>
 
 </body>
 </html>
