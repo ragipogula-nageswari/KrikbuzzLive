@@ -15,8 +15,10 @@ import dao.BallDAO;
 import dao.MatchDAO;
 import dto.Ball;
 
-@WebServlet("/ball-feed")
+@WebServlet(urlPatterns = {"/ball-feed", "/api/matches/*"})
 public class BallFeedServlet extends HttpServlet {
+
+    private static final long serialVersionUID = 1L;
 
     private BallDAO dao = new BallDAO();
 
@@ -27,15 +29,72 @@ public class BallFeedServlet extends HttpServlet {
         response.setContentType("application/json");
         response.setCharacterEncoding("UTF-8");
 
-        // Get balls from the current live match
-        int matchId = MatchDAO.getCurrentMatchId();
+        try {
+            String path = request.getPathInfo();
 
-        List<Ball> balls = dao.getRecentBalls(matchId);
+            int matchId;
+            int since = 0;
 
-        Gson gson = new Gson();
+            // Old endpoint: /ball-feed
+            if (path == null) {
+                matchId = MatchDAO.getCurrentMatchId();
+            }
 
-        String json = gson.toJson(balls);
+            // New endpoint: /api/matches/{id}/balls
+            else {
+                String[] parts = path.split("/");
 
-        response.getWriter().write(json);
+                if (parts.length != 3 || !"balls".equals(parts[2])) {
+                    response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+                    response.getWriter().write(
+                        "{\"error\":\"Invalid endpoint\"}"
+                    );
+                    return;
+                }
+
+                matchId = Integer.parseInt(parts[1]);
+
+                String sinceParam = request.getParameter("since");
+
+                if (sinceParam != null) {
+                    since = Integer.parseInt(sinceParam);
+                }
+
+                if (matchId <= 0 || since < 0) {
+                    throw new NumberFormatException();
+                }
+            }
+
+            List<Ball> balls;
+
+            if (path == null) {
+                balls = dao.getRecentBalls(matchId);
+            } else {
+                balls = dao.getBallsSince(matchId, since);
+            }
+
+            response.getWriter().write(
+                new Gson().toJson(
+                    java.util.Collections.singletonMap("balls", balls)
+                )
+            );
+
+        } catch (NumberFormatException e) {
+
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            response.getWriter().write(
+                "{\"error\":\"Invalid match ID or since value\"}"
+            );
+
+        } catch (Exception e) {
+
+            e.printStackTrace();
+            response.setStatus(
+                HttpServletResponse.SC_INTERNAL_SERVER_ERROR
+            );
+            response.getWriter().write(
+                "{\"error\":\"Unable to fetch balls\"}"
+            );
+        }
     }
 }
