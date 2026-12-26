@@ -1,3 +1,4 @@
+
 package listener;
 
 import java.util.concurrent.Executors;
@@ -24,12 +25,18 @@ public class SimulatorListener implements ServletContextListener {
 
         BallSimulatorTask task = new BallSimulatorTask();
 
-        scheduler.scheduleAtFixedRate(
-                task,
-                0,
-                3,
-                TimeUnit.SECONDS
-        );
+        scheduler.scheduleAtFixedRate(() -> {
+
+            try {
+                task.run();
+
+            } catch (Exception e) {
+
+                System.out.println("Simulator Error:");
+                e.printStackTrace();
+            }
+
+        }, 0, 3, TimeUnit.SECONDS);
     }
 
     @Override
