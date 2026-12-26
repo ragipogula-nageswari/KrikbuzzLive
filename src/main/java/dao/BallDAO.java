@@ -39,13 +39,7 @@ public class BallDAO {
             if (result > 0) {
                 try (ResultSet keys = ps.getGeneratedKeys()) {
                     if (keys.next()) {
-                        int ballId = keys.getInt(1);
-
-                        System.out.println(
-                            "Ball saved successfully! ID: " + ballId
-                        );
-
-                        return ballId;
+                        return keys.getInt(1);
                     }
                 }
             }
@@ -57,7 +51,7 @@ public class BallDAO {
         return -1;
     }
 
-    // Update commentary after Gemini generates it
+    // Update commentary
     public boolean updateCommentary(int ballId, String commentary) {
 
         String sql = "UPDATE balls SET commentary = ? WHERE id = ?";
@@ -93,7 +87,6 @@ public class BallDAO {
             ps.setInt(1, matchId);
 
             try (ResultSet rs = ps.executeQuery()) {
-
                 while (rs.next()) {
 
                     Ball ball = new Ball(
@@ -116,8 +109,48 @@ public class BallDAO {
         return balls;
     }
 
-    // Get latest saved ball position for restart recovery
-    // Returns: [innings, overNumber, ballNumber]
+    // Get all balls after the given sequence ID
+    public List<Ball> getBallsSince(int matchId, int since) {
+
+        List<Ball> balls = new ArrayList<>();
+
+        String sql = "SELECT id, innings, over_number, ball_number, "
+                + "runs, is_wicket, commentary "
+                + "FROM balls WHERE match_id = ? AND id > ? "
+                + "ORDER BY id ASC";
+
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setInt(1, matchId);
+            ps.setInt(2, since);
+
+            try (ResultSet rs = ps.executeQuery()) {
+
+                while (rs.next()) {
+
+                    Ball ball = new Ball(
+                        rs.getInt("id"),
+                        rs.getInt("innings"),
+                        rs.getInt("over_number"),
+                        rs.getInt("ball_number"),
+                        rs.getInt("runs"),
+                        rs.getBoolean("is_wicket"),
+                        rs.getString("commentary")
+                    );
+
+                    balls.add(ball);
+                }
+            }
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        return balls;
+    }
+
+    // Get latest saved ball position
     public int[] getLatestBallPosition(int matchId) {
 
         int[] position = {0, 0, 0};
@@ -132,9 +165,7 @@ public class BallDAO {
             ps.setInt(1, matchId);
 
             try (ResultSet rs = ps.executeQuery()) {
-
                 if (rs.next()) {
-
                     position[0] = rs.getInt("innings");
                     position[1] = rs.getInt("over_number");
                     position[2] = rs.getInt("ball_number");
@@ -148,29 +179,21 @@ public class BallDAO {
         return position;
     }
 
-public boolean deleteBall(int ballId) {
+    // Delete ball
+    public boolean deleteBall(int ballId) {
 
-    String sql = "DELETE FROM balls WHERE id = ?";
+        String sql = "DELETE FROM balls WHERE id = ?";
 
-    try (Connection con = DBConnection.getConnection()) {
-
-        if (con == null) {
-            return false;
-        }
-
-        try (PreparedStatement ps = con.prepareStatement(sql)) {
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
 
             ps.setInt(1, ballId);
 
-            int result = ps.executeUpdate();
+            return ps.executeUpdate() > 0;
 
-            return result > 0;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
         }
-
-    } catch (Exception e) {
-        e.printStackTrace();
-        return false;
     }
-}
-
 }
