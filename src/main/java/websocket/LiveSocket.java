@@ -2,7 +2,9 @@
 package websocket;
 
 import java.io.IOException;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArraySet;
 
 import javax.websocket.OnClose;
@@ -15,99 +17,150 @@ import javax.websocket.server.ServerEndpoint;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 
+import dao.BallDAO;
+import dto.Ball;
 import dto.Chat;
 
-@ServerEndpoint("/live")
+@ServerEndpoint("/ws")
 public class LiveSocket {
 
-    private static final Set<Session> clients =
-            new CopyOnWriteArraySet<>();
+    private static final Map<Integer, Set<Session>> clients =
+            new ConcurrentHashMap<>();
 
     private static final Gson gson = new Gson();
 
     @OnOpen
     public void onOpen(Session session) {
 
-        clients.add(session);
+        try {
+            String matchParam =
+                    session.getRequestParameterMap()
+                           .get("matchId").get(0);
 
-        System.out.println(
-            "Fan connected: " + session.getId()
-        );
+            String sinceParam =
+                    session.getRequestParameterMap()
+                           .get("since") != null
+                    ? session.getRequestParameterMap()
+                             .get("since").get(0)
+                    : "0";
+
+            int matchId = Integer.parseInt(matchParam);
+            int since = Integer.parseInt(sinceParam);
+
+            if (matchId <= 0 || since < 0) {
+                session.close();
+                return;
+            }
+
+            session.getUserProperties().put("matchId", matchId);
+
+            clients.computeIfAbsent(
+                    matchId, key -> new CopyOnWriteArraySet<>()
+            ).add(session);
+
+            // Replay missed balls before live updates
+            BallDAO dao = new BallDAO();
+
+            for (Ball ball : dao.getBallsSince(matchId, since)) {
+
+                JsonObject json = new JsonObject();
+
+                json.addProperty("type", "ball");
+                json.addProperty("seq", ball.getSeq());
+
+                session.getBasicRemote().sendText(
+                        gson.toJson(json)
+                );
+            }
+
+            System.out.println(
+                    "Fan connected to match " + matchId
+                    + ", since " + since
+            );
+
+        } catch (Exception e) {
+
+            e.printStackTrace();
+
+            try {
+                session.close();
+            } catch (IOException ignored) {
+            }
+        }
     }
 
     @OnMessage
     public void onMessage(String message, Session session) {
-
-        System.out.println(
-            "Message received from " + session.getId()
-            + ": " + message
-        );
+        System.out.println("WebSocket message: " + message);
     }
 
     @OnClose
     public void onClose(Session session) {
-
-        clients.remove(session);
-
-        System.out.println(
-            "Fan disconnected: " + session.getId()
-        );
+        removeClient(session);
     }
 
     @OnError
     public void onError(Session session, Throwable error) {
 
-        if (session != null) {
-            clients.remove(session);
-        }
+        removeClient(session);
 
         System.out.println(
-            "WebSocket error: " + error.getMessage()
+                "WebSocket error: " + error.getMessage()
         );
     }
 
-    // Broadcast message to all connected clients
-    public static void broadcast(String message) {
+    private static void removeClient(Session session) {
 
-        for (Session client : clients) {
+        Object value =
+                session.getUserProperties().get("matchId");
 
-            if (client.isOpen()) {
+        if (value instanceof Integer) {
 
-                try {
+            int matchId = (Integer) value;
 
-                    client.getAsyncRemote().sendText(
-                        message,
-                        result -> {
+            Set<Session> matchClients = clients.get(matchId);
 
-                            if (!result.isOK()) {
+            if (matchClients != null) {
+                matchClients.remove(session);
 
-                                clients.remove(client);
-
-                                System.out.println(
-                                    "Failed to send message to client: "
-                                    + client.getId()
-                                );
-                            }
-                        }
-                    );
-
-                } catch (Exception e) {
-
-                    clients.remove(client);
-
-                    System.out.println(
-                        "Broadcast error: " + e.getMessage()
-                    );
+                if (matchClients.isEmpty()) {
+                    clients.remove(matchId, matchClients);
                 }
-
-            } else {
-
-                clients.remove(client);
             }
         }
     }
 
-    // Send live scoreboard updates
+    // Send a ball update to clients of the same match
+    public static void sendBallUpdate(int matchId, int seq) {
+
+        JsonObject json = new JsonObject();
+
+        json.addProperty("type", "ball");
+        json.addProperty("seq", seq);
+
+        broadcastToMatch(matchId, gson.toJson(json));
+    }
+
+    private static void broadcastToMatch(
+            int matchId, String message) {
+
+        Set<Session> matchClients = clients.get(matchId);
+
+        if (matchClients == null) {
+            return;
+        }
+
+        for (Session client : matchClients) {
+
+            if (client.isOpen()) {
+                client.getAsyncRemote().sendText(message);
+            } else {
+                matchClients.remove(client);
+            }
+        }
+    }
+
+    // Existing scoreboard update
     public static void sendScoreUpdate(
             int matchId, int innings,
             int indiaRuns, int indiaWickets,
@@ -127,10 +180,9 @@ public class LiveSocket {
         json.addProperty("wicket", wicket);
         json.addProperty("commentary", commentary);
 
-        broadcast(gson.toJson(json));
+        broadcastToMatch(matchId, gson.toJson(json));
     }
 
-    // Send AI commentary after Gemini responds
     public static void sendCommentaryUpdate(
             int ballId, int matchId, String commentary) {
 
@@ -141,27 +193,20 @@ public class LiveSocket {
         json.addProperty("matchId", matchId);
         json.addProperty("commentary", commentary);
 
-        broadcast(gson.toJson(json));
+        broadcastToMatch(matchId, gson.toJson(json));
     }
 
-    // Send new match notification
     public static void sendNewMatch(int matchId) {
 
         JsonObject json = new JsonObject();
 
         json.addProperty("type", "NEW_MATCH");
         json.addProperty("matchId", matchId);
-        json.addProperty("innings", 1);
-        json.addProperty("indiaRuns", 0);
-        json.addProperty("indiaWickets", 0);
-        json.addProperty("australiaRuns", 0);
-        json.addProperty("australiaWickets", 0);
         json.addProperty("commentary", "New match started!");
 
-        broadcast(gson.toJson(json));
+        broadcastToMatch(matchId, gson.toJson(json));
     }
 
-    // Send live fan chat message
     public static void sendChatMessage(Chat chat) {
 
         JsonObject json = new JsonObject();
@@ -173,6 +218,6 @@ public class LiveSocket {
         json.addProperty("message", chat.getMessage());
         json.addProperty("createdAt", chat.getCreatedAt());
 
-        broadcast(gson.toJson(json));
+        broadcastToMatch(chat.getMatchId(), gson.toJson(json));
     }
 }
