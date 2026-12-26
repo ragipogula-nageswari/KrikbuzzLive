@@ -35,10 +35,6 @@
             margin-right: 15px;
         }
 
-        .navigation a:hover {
-            text-decoration: underline;
-        }
-
         h1 {
             text-align: center;
             color: #087f23;
@@ -61,6 +57,13 @@
             overflow-wrap: anywhere;
         }
 
+        .message-time {
+            display: block;
+            font-size: 11px;
+            color: #777;
+            margin-top: 5px;
+        }
+
         input {
             width: 75%;
             padding: 12px;
@@ -79,166 +82,224 @@
             background: #056019;
         }
 
+        button:disabled {
+            background: gray;
+            cursor: not-allowed;
+        }
+
         #status {
             margin-top: 15px;
             color: #087f23;
-        }
-
-        #status a {
-            color: #087f23;
-            font-weight: bold;
         }
     </style>
 </head>
 
 <body>
 
-    <div class="container">
+<div class="container">
 
-        <div class="navigation">
-            <a href="index.html">← Back to Home</a>
-            <a href="login.html">Login Here</a>
-        </div>
-
-        <h1>🏏 Krikbuzz Fan Chat</h1>
-
-        <div id="chatBox">
-            Loading messages...
-        </div>
-
-        <input type="text" id="message"
-               placeholder="Type your message...">
-
-        <button onclick="sendMessage()">Send</button>
-
-        <p id="status"></p>
-
+    <div class="navigation">
+        <a href="index.html">← Back to Home</a>
+        <a href="login.html">Login Here</a>
     </div>
 
-    <script>
+    <h1>🏏 Krikbuzz Fan Chat</h1>
 
-        let socket = new WebSocket(
-            "ws://localhost:8081/KrikbuzzLive/live"
-        );
+    <div id="chatBox">
+        Loading messages...
+    </div>
 
-        socket.onopen = function() {
-            console.log("Chat connected!");
-        };
+    <input type="text" id="message"
+           placeholder="Type your message..." maxlength="500">
 
-        socket.onmessage = function(event) {
+    <button id="sendButton" onclick="sendMessage()">Send</button>
 
-            let data = JSON.parse(event.data);
+    <p id="status"></p>
 
-            if (data.type === "CHAT_MESSAGE") {
-                displayMessage(data);
+</div>
+
+<script>
+
+    let previousMessages = "";
+    let loadingHistory = false;
+    let sendingMessage = false;
+
+    // Load chat history automatically
+    async function loadChatHistory() {
+
+        if (loadingHistory) {
+            return;
+        }
+
+        loadingHistory = true;
+
+        try {
+
+            const response = await fetch(
+                "chat-history?_=" + Date.now(),
+                {
+                    method: "GET",
+                    cache: "no-store"
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error("Unable to load chat history");
             }
-        };
 
-        socket.onerror = function() {
-            console.log("Chat connection error!");
-        };
+            const messages = await response.json();
 
-        function sendMessage() {
+            if (!Array.isArray(messages)) {
+                throw new Error("Invalid chat history response");
+            }
 
-            let message =
-                document.getElementById("message").value.trim();
+            const chatBox = document.getElementById("chatBox");
 
-            if (message === "") {
-                alert("Please enter a message!");
+            // Detect changes using complete message data
+            const newData = JSON.stringify(messages);
+
+            if (newData === previousMessages) {
                 return;
             }
 
-            let formData = new URLSearchParams();
+            const wasAtBottom =
+                chatBox.scrollHeight -
+                chatBox.scrollTop -
+                chatBox.clientHeight < 50;
 
-            formData.append("message", message);
+            chatBox.innerHTML = "";
 
-            fetch("send-chat", {
+            messages.forEach(data => {
+
+                const div = document.createElement("div");
+                div.className = "chat-message";
+
+                const name = document.createElement("strong");
+                name.textContent = (data.userName || "User") + ": ";
+
+                const message = document.createElement("span");
+                message.textContent = data.message || "";
+
+                div.appendChild(name);
+                div.appendChild(message);
+
+                chatBox.appendChild(div);
+
+            });
+
+            previousMessages = newData;
+
+            if (wasAtBottom) {
+                chatBox.scrollTop = chatBox.scrollHeight;
+            }
+
+        } catch (error) {
+
+            console.log("Chat history error:", error);
+
+            document.getElementById("status").textContent =
+                "Unable to refresh chat. Retrying...";
+
+        } finally {
+
+            loadingHistory = false;
+
+        }
+    }
+
+
+    // Send a new message
+    async function sendMessage() {
+
+        if (sendingMessage) {
+            return;
+        }
+
+        const input = document.getElementById("message");
+        const status = document.getElementById("status");
+        const button = document.getElementById("sendButton");
+
+        const message = input.value.trim();
+
+        if (message === "") {
+            alert("Please enter a message!");
+            return;
+        }
+
+        const formData = new URLSearchParams();
+        formData.append("message", message);
+
+        sendingMessage = true;
+        button.disabled = true;
+        status.textContent = "Sending...";
+
+        try {
+
+            const response = await fetch("send-chat", {
                 method: "POST",
                 headers: {
                     "Content-Type":
-                    "application/x-www-form-urlencoded"
+                        "application/x-www-form-urlencoded"
                 },
                 body: formData
-            })
+            });
 
-            .then(response => response.text())
+            const result = await response.text();
 
-            .then(result => {
+            if (result.includes("Please login first.")) {
 
-                let status = document.getElementById("status");
+                status.innerHTML =
+                    'Please login first. <a href="login.html">Login Here</a>';
 
-                if (result === "Please login first.") {
+                return;
+            }
 
-                    status.innerHTML =
-                        'Please login first. <a href="login.html">Login Here</a>';
+            status.textContent = result;
 
-                } else {
+            if (result.trim() === "Message sent successfully!") {
 
-                    status.textContent = result;
-                }
+                input.value = "";
 
-                if (result === "Message sent successfully!") {
+                // Force immediate history refresh
+                previousMessages = "";
 
-                    document.getElementById("message").value = "";
-                }
+                await loadChatHistory();
 
-            })
+            }
 
-            .catch(error => console.log(error));
+        } catch (error) {
+
+            console.log("Send error:", error);
+
+            status.textContent = "Unable to send message.";
+
+        } finally {
+
+            sendingMessage = false;
+            button.disabled = false;
+
         }
+    }
 
-        function loadChatHistory() {
 
-            fetch("chat-history")
+    // Initial loading
+    loadChatHistory();
 
-            .then(response => response.json())
+    // Automatically check for new messages every 2 seconds
+    setInterval(loadChatHistory, 2000);
 
-            .then(messages => {
 
-                let chatBox =
-                    document.getElementById("chatBox");
+    // Send message when Enter is pressed
+    document.getElementById("message")
+        .addEventListener("keydown", function(event) {
 
-                chatBox.innerHTML = "";
+            if (event.key === "Enter") {
+                sendMessage();
+            }
 
-                messages.reverse().forEach(message => {
-                    displayMessage(message);
-                });
+        });
 
-            })
-
-            .catch(error =>
-                console.log("History error:", error)
-            );
-        }
-
-        function displayMessage(data) {
-
-            let chatBox =
-                document.getElementById("chatBox");
-
-            let div = document.createElement("div");
-
-            div.className = "chat-message";
-
-            let name = document.createElement("strong");
-
-            name.textContent = data.userName + ": ";
-
-            let message = document.createElement("span");
-
-            message.textContent = data.message;
-
-            div.appendChild(name);
-            div.appendChild(message);
-
-            chatBox.appendChild(div);
-
-            chatBox.scrollTop = chatBox.scrollHeight;
-        }
-
-        loadChatHistory();
-
-    </script>
+</script>
 
 </body>
 </html>
