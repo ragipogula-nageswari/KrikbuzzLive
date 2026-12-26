@@ -30,32 +30,61 @@ public class MatchQAService {
                     + "Australia score: " + score[2] + "/"
                     + score[3] + ".";
 
+            // Provide database-based answers if Gemini is unavailable
+            String lowerQuestion = question == null
+                    ? ""
+                    : question.toLowerCase();
+
+            if (lowerQuestion.contains("score")
+                    || lowerQuestion.contains("runs")
+                    || lowerQuestion.contains("wicket")
+                    || lowerQuestion.contains("india")
+                    || lowerQuestion.contains("australia")) {
+
+                return "🏏 Current Match Score\n"
+                        + "Match ID: " + matchId + "\n"
+                        + "India: " + score[0] + "/" + score[1] + "\n"
+                        + "Australia: " + score[2] + "/" + score[3]
+                        + "\n\nThis answer is based on live match data.";
+            }
+
             String prompt =
                     "You are Krikbuzz AI, a cricket match assistant. "
                     + "Answer the user's question using only the "
                     + "match information provided below. "
                     + "Do not invent scores, players, or events. "
                     + "If the information is unavailable, say so. "
-                    + "Do not calculate or guess missing information. "
                     + "Keep the answer simple and clear. "
                     + "\nMatch information: " + matchData
                     + "\nUser question: " + question;
 
-            GeminiService gemini = new GeminiService();
+            try {
 
-            String answer = gemini.generateText(prompt);
+                GeminiService gemini = new GeminiService();
 
-            if (answer == null || answer.trim().isEmpty()) {
-                return "AI service is temporarily unavailable.";
+                String answer = gemini.generateText(prompt);
+
+                if (answer != null && !answer.trim().isEmpty()) {
+                    return answer;
+                }
+
+            } catch (Exception aiError) {
+
+                System.out.println(
+                        "Gemini unavailable. Using database fallback: "
+                        + aiError.getMessage()
+                );
             }
 
-            return answer;
+            return "Gemini AI is temporarily unavailable. "
+                    + "Current match information:\n"
+                    + matchData;
 
         } catch (Exception e) {
 
             e.printStackTrace();
 
-            return "Sorry, I could not answer your question right now.";
+            return "Unable to retrieve match information right now.";
         }
     }
 }
