@@ -6,13 +6,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArraySet;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.websocket.OnClose;
 import javax.websocket.OnError;
 import javax.websocket.OnMessage;
 import javax.websocket.OnOpen;
+import javax.websocket.SendResult;
 import javax.websocket.Session;
+import javax.websocket.SendHandler;
 import javax.websocket.server.ServerEndpoint;
 
 import com.google.gson.Gson;
@@ -32,6 +36,9 @@ public class LiveSocket {
             new ConcurrentHashMap<>();
 
     private static final Gson gson = new Gson();
+
+    private static final String QUEUE_KEY = "outgoingQueue";
+    private static final String SENDING_KEY = "sendingMessage";
 
     @OnOpen
     public void onOpen(Session session) {
@@ -62,6 +69,16 @@ public class LiveSocket {
                 return;
             }
 
+            session.getUserProperties().put(
+                    QUEUE_KEY,
+                    new ConcurrentLinkedQueue<String>()
+            );
+
+            session.getUserProperties().put(
+                    SENDING_KEY,
+                    new AtomicBoolean(false)
+            );
+
             Object lock = matchLocks.computeIfAbsent(
                     matchId, key -> new Object()
             );
@@ -71,7 +88,6 @@ public class LiveSocket {
                 session.getUserProperties().put("matchId", matchId);
                 session.getUserProperties().put("lastSeq", since);
 
-                // Replay missed balls before joining live updates
                 BallDAO dao = new BallDAO();
 
                 List<Ball> missedBalls =
@@ -79,9 +95,11 @@ public class LiveSocket {
 
                 int lastSeq = since;
 
+                // Replay missed balls before joining live updates
                 for (Ball ball : missedBalls) {
 
                     JsonObject json = new JsonObject();
+
                     json.addProperty("type", "ball");
                     json.addProperty("seq", ball.getSeq());
 
@@ -94,7 +112,6 @@ public class LiveSocket {
 
                 session.getUserProperties().put("lastSeq", lastSeq);
 
-                // Join live updates only after replay finishes
                 clients.computeIfAbsent(
                         matchId,
                         key -> new CopyOnWriteArraySet<>()
@@ -149,11 +166,137 @@ public class LiveSocket {
             Set<Session> matchClients = clients.get(matchId);
 
             if (matchClients != null) {
+
                 matchClients.remove(session);
 
                 if (matchClients.isEmpty()) {
                     clients.remove(matchId, matchClients);
                 }
+            }
+        }
+    }
+
+    // Queue messages so each session sends only one message at a time
+    private static void enqueueMessage(
+            Session session, String message) {
+
+        if (session == null || !session.isOpen()) {
+            removeClient(session);
+            return;
+        }
+
+        Object queueObject =
+                session.getUserProperties().get(QUEUE_KEY);
+
+        Object sendingObject =
+                session.getUserProperties().get(SENDING_KEY);
+
+        if (!(queueObject instanceof ConcurrentLinkedQueue) ||
+            !(sendingObject instanceof AtomicBoolean)) {
+            return;
+        }
+
+        @SuppressWarnings("unchecked")
+        ConcurrentLinkedQueue<String> queue =
+                (ConcurrentLinkedQueue<String>) queueObject;
+
+        queue.offer(message);
+
+        sendNextMessage(session);
+    }
+
+    private static void sendNextMessage(Session session) {
+
+        if (session == null || !session.isOpen()) {
+            removeClient(session);
+            return;
+        }
+
+        Object queueObject =
+                session.getUserProperties().get(QUEUE_KEY);
+
+        Object sendingObject =
+                session.getUserProperties().get(SENDING_KEY);
+
+        if (!(queueObject instanceof ConcurrentLinkedQueue) ||
+            !(sendingObject instanceof AtomicBoolean)) {
+            return;
+        }
+
+        @SuppressWarnings("unchecked")
+        ConcurrentLinkedQueue<String> queue =
+                (ConcurrentLinkedQueue<String>) queueObject;
+
+        AtomicBoolean sending = (AtomicBoolean) sendingObject;
+
+        if (!sending.compareAndSet(false, true)) {
+            return;
+        }
+
+        String message = queue.poll();
+
+        if (message == null) {
+
+            sending.set(false);
+
+            // Check again in case a message arrived just now
+            if (!queue.isEmpty()) {
+                sendNextMessage(session);
+            }
+
+            return;
+        }
+
+        try {
+
+            session.getAsyncRemote().sendText(
+                    message,
+                    new SendHandler() {
+
+                        @Override
+                        public void onResult(SendResult result) {
+
+                            sending.set(false);
+
+                            if (!result.isOK()) {
+
+                                System.out.println(
+                                        "WebSocket send failed: "
+                                        + result.getException()
+                                );
+
+                                removeClient(session);
+
+                                try {
+                                    if (session.isOpen()) {
+                                        session.close();
+                                    }
+                                } catch (IOException ignored) {
+                                }
+
+                                return;
+                            }
+
+                            sendNextMessage(session);
+                        }
+                    }
+            );
+
+        } catch (Exception e) {
+
+            sending.set(false);
+
+            System.out.println(
+                    "WebSocket sending error: " + e.getMessage()
+            );
+
+            removeClient(session);
+
+            try {
+                if (session.isOpen()) {
+                    session.close();
+                }
+            } catch (IOException ignored) {
             }
         }
     }
@@ -168,6 +311,7 @@ public class LiveSocket {
         synchronized (lock) {
 
             JsonObject json = new JsonObject();
+
             json.addProperty("type", "ball");
             json.addProperty("seq", seq);
 
@@ -194,7 +338,7 @@ public class LiveSocket {
 
                 if (seq > lastSeq) {
 
-                    client.getAsyncRemote().sendText(message);
+                    enqueueMessage(client, message);
 
                     client.getUserProperties().put("lastSeq", seq);
                 }
@@ -220,7 +364,7 @@ public class LiveSocket {
             for (Session client : matchClients) {
 
                 if (client.isOpen()) {
-                    client.getAsyncRemote().sendText(message);
+                    enqueueMessage(client, message);
                 } else {
                     matchClients.remove(client);
                 }
@@ -228,7 +372,7 @@ public class LiveSocket {
         }
     }
 
-    // Existing scoreboard update
+    // Scoreboard update
     public static void sendScoreUpdate(
             int matchId, int innings,
             int indiaRuns, int indiaWickets,
